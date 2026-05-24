@@ -25,7 +25,7 @@ export default async function handler(req, res) {
         'anthropic-beta': 'web-search-2025-03-05'
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
+        model: 'claude-sonnet-4-5',
         max_tokens: 2000,
         tools: [{ type: 'web_search_20250305', name: 'web_search' }],
         system: 'Je bent een recept-extractor. Bezoek de gegeven URL via web search en haal het complete recept op. Reageer ALLEEN met een geldig JSON-object, geen markdown, geen uitleg.',
