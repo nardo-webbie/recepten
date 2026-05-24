@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <title>Recept Extractor</title>
+  <meta name="description" content="Haal recepten op uit elke URL of Instagram-post"/>
+  <meta name="theme-color" content="#C4622D"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+  <meta name="apple-mobile-web-app-title" content="Recepten"/>
+  <link rel="manifest" href="/manifest.json"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --cream: #FBF8F2;
+      --cream-dark: #F0EAE0;
+      --terra: #C4622D;
+      --terra-dark: #9E4A1F;
+      --terra-light: #F0D6C8;
+      --brown: #1E1610;
+      --brown-mid: #5C4A35;
+      --brown-light: #9C8270;
+      --border: #DDD5C8;
+      --white: #FFFFFF;
+      --radius: 14px;
+      --radius-sm: 8px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background: var(--cream);
+      color: var(--brown);
+      min-height: 100dvh;
+      min-height: 100vh;
+    }
+
+    /* NAV */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      background: var(--cream);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.25rem;
+      height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-logo {
+      display: flex; align-items: center; gap: 9px;
+      text-decoration: none; color: var(--brown);
+    }
+    .nav-logo-icon {
+      width: 30px; height: 30px; border-radius: 8px;
+      background: var(--terra); display: flex; align-items: center; justify-content: center;
+    }
+    .nav-logo-icon svg { width: 18px; height: 18px; fill: white; }
+    .nav-logo-text { font-family: 'Playfair Display', serif; font-size: 17px; font-weight: 600; }
+    .nav-links { display: flex; align-items: center; gap: 6px; }
+    .nav-btn {
+      display: flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: var(--radius-sm);
+      font-size: 14px; font-weight: 400; color: var(--brown-mid);
+      text-decoration: none; border: 1px solid transparent;
+      transition: all 0.15s; cursor: pointer; background: transparent;
+      font-family: 'DM Sans', sans-serif;
+    }
+    .nav-btn:hover { background: var(--cream-dark); border-color: var(--border); color: var(--brown); }
+    .nav-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .nav-btn-primary {
+      background: var(--terra); color: white; border-color: var(--terra);
+    }
+    .nav-btn-primary:hover { background: var(--terra-dark); border-color: var(--terra-dark); color: white; }
+
+    /* HERO */
+    .hero {
+      padding: 2.5rem 1.25rem 2rem;
+      max-width: 720px; margin: 0 auto;
+      text-align: center;
+    }
+    .hero h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(26px, 5vw, 40px);
+      font-weight: 700; line-height: 1.2;
+      color: var(--brown); margin-bottom: 0.5rem;
+    }
+    .hero h1 em { color: var(--terra); font-style: normal; }
+    .hero p { color: var(--brown-light); font-size: 15px; margin-bottom: 1.75rem; }
+
+    /* URL INPUT */
+    .input-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      box-shadow: 0 2px 16px rgba(30,22,16,0.06);
+      display: flex; gap: 10px; align-items: stretch;
+      flex-wrap: wrap;
+    }
+    #urlInput {
+      flex: 1; min-width: 0;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px; color: var(--brown);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 10px 14px; background: var(--cream);
+      outline: none; transition: border-color 0.15s;
+      min-width: 200px;
+    }
+    #urlInput::placeholder { color: var(--brown-light); }
+    #urlInput:focus { border-color: var(--terra); background: white; }
+    .analyze-btn {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 22px; border-radius: var(--radius-sm);
+      background: var(--terra); color: white; border: none;
+      font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    }
+    .analyze-btn:hover { background: var(--terra-dark); }
+    .analyze-btn:active { transform: scale(0.98); }
+    .analyze-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .analyze-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+    .hint {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 12px; color: var(--brown-light);
+      justify-content: center; margin-top: 10px;
+    }
+    .hint svg { width: 13px; height: 13px; }
+
+    /* STATES */
+    .main { max-width: 880px; margin: 0 auto; padding: 0 1.25rem 3rem; }
+
+    #statusBar {
+      display: none; align-items: center; gap: 10px;
+      padding: 14px 18px; margin: 1.5rem 0;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+    }
+    #statusBar.loading {
+      display: flex; background: var(--cream-dark); border: 1px solid var(--border);
+      color: var(--brown-mid);
+    }
+    #statusBar.error {
+      display: flex; background: #FEF0EC; border: 1px solid #F3C4AE; color: #8B3A1C;
+    }
+    .spinner {
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 2px solid var(--border); border-top-color: var(--terra);
+      animation: spin 0.75s linear infinite; flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* RECIPE RESULT */
+    #recipeResult { display: none; }
+    #recipeResult.visible { display: block; }
+
+    .recipe-header {
+      padding: 1.75rem 0 1.25rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.5rem;
+    }
+    .recipe-header h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(22px, 4vw, 32px);
+      font-weight: 700; line-height: 1.25;
+      color: var(--brown); margin-bottom: 0.6rem;
+    }
+    .recipe-meta {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    }
+    .meta-tag {
+      display: flex; align-items: center; gap: 5px;
+      background: var(--cream-dark); border: 1px solid var(--border);
+      border-radius: 20px; padding: 4px 12px;
+      font-size: 13px; color: var(--brown-mid);
+    }
+    .meta-tag svg { width: 13px; height: 13px; flex-shrink: 0; }
+    .recipe-desc {
+      margin-top: 0.75rem;
+      font-size: 15px; color: var(--brown-mid); line-height: 1.6;
+    }
+    .source-link {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 12px; color: var(--terra); text-decoration: none;
+      margin-top: 6px;
+    }
+    .source-link:hover { text-decoration: underline; }
+    .source-link svg { width: 12px; height: 12px; }
+
+    /* TWO COLUMN LAYOUT */
+    .recipe-columns {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+      gap: 1.25rem;
+    }
+
+    .panel {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .panel-head {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--cream);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .panel-head h3 {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 11px; font-weight: 500; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--brown-light);
+    }
+    .panel-head svg { width: 15px; height: 15px; color: var(--brown-light); }
+    .panel-head .count {
+      margin-left: auto;
+      font-size: 11px; color: var(--brown-light);
+    }
+
+    .panel-body { padding: 14px 18px; }
+
+    /* INGREDIENTS */
+    .ing-list { list-style: none; }
+    .ing-item {
+      display: flex; align-items: baseline; gap: 10px;
+      padding: 8px 0; border-bottom: 1px solid var(--cream-dark);
+      font-size: 14px; line-height: 1.4;
+    }
+    .ing-item:last-child { border-bottom: none; }
+    .ing-amount {
+      min-width: 72px; flex-shrink: 0;
+      font-size: 13px; color: var(--terra); font-weight: 500;
+    }
+    .ing-name { color: var(--brown); }
+    .ing-dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--terra-light); flex-shrink: 0;
+      align-self: center;
+    }
+
+    /* STEPS */
+    .step-list { list-style: none; }
+    .step-item {
+      display: flex; gap: 14px;
+      padding: 10px 0; border-bottom: 1px solid var(--cream-dark);
+    }
+    .step-item:last-child { border-bottom: none; }
+    .step-num {
+      width: 26px; height: 26px; flex-shrink: 0;
+      border-radius: 50%; border: 1.5px solid var(--terra);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 500; color: var(--terra);
+      margin-top: 1px;
+    }
+    .step-text { font-size: 14px; color: var(--brown); line-height: 1.6; }
+
+    /* ACTIONS */
+    .recipe-actions {
+      display: flex; flex-wrap: wrap; gap: 10px;
+      margin-top: 1.5rem; padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+    }
+    .action-btn {
+      display: flex; align-items: center; gap: 7px;
+      padding: 10px 18px; border-radius: var(--radius-sm);
+      font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400;
+      cursor: pointer; transition: all 0.15s; border: 1px solid var(--border);
+      background: var(--white); color: var(--brown-mid);
+    }
+    .action-btn:hover { background: var(--cream-dark); color: var(--brown); }
+    .action-btn svg { width: 16px; height: 16px; }
+    .action-btn.primary { background: var(--terra); color: white; border-color: var(--terra); }
+    .action-btn.primary:hover { background: var(--terra-dark); border-color: var(--terra-dark); color: white; }
+
+    /* SETTINGS MODAL */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 200;
+      background: rgba(30,22,16,0.5);
+    }
+    .modal-backdrop.open { display: flex; align-items: flex-end; justify-content: center; }
+    @media (min-width: 540px) {
+      .modal-backdrop.open { align-items: center; }
+    }
+    .modal {
+      background: var(--white);
+      border-radius: var(--radius) var(--radius) 0 0;
+      width: 100%; max-width: 480px;
+      padding: 1.5rem 1.25rem;
+      animation: slideUp 0.25s ease;
+    }
+    @media (min-width: 540px) {
+      .modal { border-radius: var(--radius); }
+    }
+    @keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .modal h3 {
+      font-family: 'Playfair Display', serif;
+      font-size: 18px; margin-bottom: 1rem; color: var(--brown);
+    }
+    .modal label { display: block; font-size: 13px; color: var(--brown-mid); margin-bottom: 5px; }
+    .modal input {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: var(--radius-sm); font-size: 14px; color: var(--brown);
+      font-family: 'DM Sans', sans-serif; margin-bottom: 1rem;
+      background: var(--cream); outline: none;
+    }
+    .modal input:focus { border-color: var(--terra); background: white; }
+    .modal-hint { font-size: 12px; color: var(--brown-light); margin-top: -0.7rem; margin-bottom: 1rem; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 0.5rem; }
+
+    /* TOAST */
+    .toast {
+      position: fixed; bottom: calc(env(safe-area-inset-bottom, 0) + 20px);
+      left: 50%; transform: translateX(-50%) translateY(80px);
+      background: var(--brown); color: var(--cream);
+      border-radius: var(--radius-sm); padding: 11px 20px;
+      font-size: 14px; white-space: nowrap;
+      display: flex; align-items: center; gap: 8px;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      opacity: 0; z-index: 300; pointer-events: none;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast svg { width: 15px; height: 15px; }
+
+    /* INSTALL BANNER */
+    #installBanner {
+      display: none;
+      background: var(--terra-light); border-bottom: 1px solid var(--terra);
+      padding: 10px 1.25rem;
+    }
+    #installBanner.show { display: flex; align-items: center; gap: 10px; }
+    #installBanner p { font-size: 13px; color: var(--terra-dark); flex: 1; }
+    .banner-btn {
+      font-size: 13px; font-weight: 500; color: var(--terra-dark);
+      background: none; border: 1.5px solid var(--terra); border-radius: 6px;
+      padding: 5px 12px; cursor: pointer; white-space: nowrap;
+      font-family: 'DM Sans', sans-serif;
+    }
+    .banner-close { background: none; border: none; cursor: pointer; color: var(--terra-dark); padding: 2px; }
+
+    /* RESPONSIVE */
+    @media (max-width: 580px) {
+      .recipe-columns { grid-template-columns: 1fr; }
+      .hero { padding: 1.75rem 1.25rem 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="nav-logo">
+    <div class="nav-logo-icon">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M8.1 2a.9.9 0 0 0-.9.9v5.4a3.6 3.6 0 0 0 2.7 3.483V21.1a.9.9 0 0 0 1.8 0V11.783A3.6 3.6 0 0 0 14.4 8.3V2.9a.9.9 0 0 0-1.8 0v3.6h-.9V2.9a.9.9 0 0 0-1.8 0v3.6h-.9V2.9A.9.9 0 0 0 8.1 2zm8.1.9a.9.9 0 0 0-1.8 0v7.965A2.7 2.7 0 0 0 15.3 13.5V21.1a.9.9 0 0 0 1.8 0V2.9z"/>
+      </svg>
+    </div>
+    <span class="nav-logo-text">Recepten</span>
+  </a>
+  <div class="nav-links">
+    <button class="nav-btn" onclick="openSettings()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      Instellingen
+    </button>
+    <a href="/library.html" class="nav-btn nav-btn-primary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      Bibliotheek
+    </a>
+  </div>
+</nav>
+
+<div id="installBanner">
+  <p>📱 Voeg toe aan beginscherm voor de beste ervaring</p>
+  <button class="banner-btn" id="installBtn">Installeren</button>
+  <button class="banner-close" onclick="dismissInstall()">✕</button>
+</div>
+
+<section class="hero">
+  <h1>Recepten ophalen<br>uit <em>elke URL</em></h1>
+  <p>Plak een link van een recept-website of Instagram-post</p>
+  <div class="input-card">
+    <input type="url" id="urlInput" placeholder="https://www.allerhande.nl/recept/..." autocomplete="off" inputmode="url"/>
+    <button class="analyze-btn" id="analyzeBtn" onclick="analyzeRecipe()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m21 21-4.35-4.35"/><circle cx="11" cy="11" r="8"/></svg>
+      Analyseren
+    </button>
+  </div>
+  <p class="hint">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>
+    Werkt ook via Delen vanuit Instagram of je browser
+  </p>
+</section>
+
+<main class="main">
+  <div id="statusBar"></div>
+  <div id="recipeResult"></div>
+</main>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-backdrop" id="settingsModal" onclick="closeSettings(event)">
+  <div class="modal">
+    <h3>Instellingen</h3>
+    <label for="jsonbinKey">JSONbin Master Key</label>
+    <input type="password" id="jsonbinKey" placeholder="$2a$10$..." autocomplete="off"/>
+    <p class="modal-hint">Haal je gratis API-sleutel op via <a href="https://jsonbin.io" target="_blank" style="color:var(--terra)">jsonbin.io</a></p>
+    <label for="jsonbinBin">Bin ID (optioneel, wordt aangemaakt bij eerste opslag)</label>
+    <input type="text" id="jsonbinBin" placeholder="Wordt automatisch aangemaakt"/>
+    <div class="modal-actions">
+      <button class="action-btn" onclick="closeSettings()">Annuleren</button>
+      <button class="action-btn primary" onclick="saveSettings()">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+const JSONBIN_URL = 'https://api.jsonbin.io/v3/b';
+let currentRecipe = null;
+let deferredPrompt = null;
+
+// ─── PWA install ──────────────────────────────────────────────
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (!localStorage.getItem('installDismissed')) {
+    document.getElementById('installBanner').classList.add('show');
+  }
+});
+
+document.getElementById('installBtn').onclick = async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === 'accepted') document.getElementById('installBanner').classList.remove('show');
+  deferredPrompt = null;
+};
+
+function dismissInstall() {
+  localStorage.setItem('installDismissed', '1');
+  document.getElementById('installBanner').classList.remove('show');
+}
+
+// ─── Service worker ───────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js');
+}
+
+// ─── Handle share target ──────────────────────────────────────
+function getSharedUrl() {
+  const params = new URLSearchParams(location.search);
+  let shared = params.get('url') || params.get('text') || '';
+  // Extract URL from text (Instagram sometimes sends text + URL)
+  if (shared && !shared.startsWith('http')) {
+    const match = shared.match(/https?:\/\/[^\s]+/);
+    shared = match ? match[0] : '';
+  }
+  return shared;
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  loadSettings();
+  const sharedUrl = getSharedUrl();
+  if (sharedUrl) {
+    document.getElementById('urlInput').value = sharedUrl;
+    setTimeout(analyzeRecipe, 300);
+  }
+});
+
+// ─── Settings ─────────────────────────────────────────────────
+function loadSettings() {
+  document.getElementById('jsonbinKey').value = localStorage.getItem('jb_key') || '';
+  document.getElementById('jsonbinBin').value = localStorage.getItem('jb_bin') || '';
+}
+function openSettings() { document.getElementById('settingsModal').classList.add('open'); loadSettings(); }
+function closeSettings(e) {
+  if (!e || e.target === document.getElementById('settingsModal')) {
+    document.getElementById('settingsModal').classList.remove('open');
+  }
+}
+function saveSettings() {
+  localStorage.setItem('jb_key', document.getElementById('jsonbinKey').value.trim());
+  localStorage.setItem('jb_bin', document.getElementById('jsonbinBin').value.trim());
+  document.getElementById('settingsModal').classList.remove('open');
+  showToast('✓ Instellingen opgeslagen');
+}
+
+// ─── Analyze ──────────────────────────────────────────────────
+async function analyzeRecipe() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) { showError('Voer eerst een URL in.'); return; }
+
+  document.getElementById('analyzeBtn').disabled = true;
+  showLoading('Pagina analyseren met AI…');
+  document.getElementById('recipeResult').classList.remove('visible');
+
+  try {
+    const resp = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.error) throw new Error(data.error || 'Analyse mislukt');
+    currentRecipe = data;
+    renderRecipe(data);
+    hideStatus();
+  } catch(e) {
+    showError(e.message);
+  } finally {
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+}
+
+function icon(path, size = 14) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${path}</svg>`;
+}
+
+function renderRecipe(r) {
+  const meta = [
+    r.servings ? `<span class="meta-tag">${icon('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>')} ${r.servings}</span>` : '',
+    r.totalTime ? `<span class="meta-tag">${icon('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>')} ${r.totalTime}</span>` : '',
+    r.prepTime ? `<span class="meta-tag">${icon('<path d="M2 13.5V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.5"/><path d="M12 2v13"/><path d="m8 9 4 4 4-4"/>')} Prep: ${r.prepTime}</span>` : '',
+    r.difficulty ? `<span class="meta-tag">${icon('<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>')} ${r.difficulty}</span>` : '',
+    r.cuisine ? `<span class="meta-tag">${icon('<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>')} ${r.cuisine}</span>` : '',
+  ].filter(Boolean).join('');
+
+  const ings = (r.ingredients || []).map(i => {
+    const amountStr = [i.amount, i.unit].filter(Boolean).join('\u202f');
+    return `<li class="ing-item">
+      <span class="ing-dot"></span>
+      <span class="ing-amount">${amountStr || '—'}</span>
+      <span class="ing-name">${i.name || i}</span>
+    </li>`;
+  }).join('');
+
+  const steps = (r.steps || []).map((s, i) =>
+    `<li class="step-item">
+      <div class="step-num">${i + 1}</div>
+      <p class="step-text">${s}</p>
+    </li>`
+  ).join('');
+
+  document.getElementById('recipeResult').innerHTML = `
+    <div class="recipe-header">
+      <h2>${r.title || 'Recept'}</h2>
+      <div class="recipe-meta">${meta}</div>
+      ${r.description ? `<p class="recipe-desc">${r.description}</p>` : ''}
+      ${r.source ? `<a class="source-link" href="${r.source}" target="_blank" rel="noopener">
+        ${icon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12)}
+        Bekijk origineel
+      </a>` : ''}
+    </div>
+
+    <div class="recipe-columns">
+      <div class="panel">
+        <div class="panel-head">
+          ${icon('<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>', 15)}
+          <h3>Ingrediënten</h3>
+          <span class="count">${(r.ingredients||[]).length} items</span>
+        </div>
+        <div class="panel-body">
+          <ul class="ing-list">${ings || '<li style="padding:8px 0;font-size:14px;color:var(--brown-light)">Geen ingrediënten gevonden</li>'}</ul>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          ${icon('<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>', 15)}
+          <h3>Bereiding</h3>
+          <span class="count">${(r.steps||[]).length} stappen</span>
+        </div>
+        <div class="panel-body">
+          <ol class="step-list">${steps || '<li style="padding:8px 0;font-size:14px;color:var(--brown-light)">Geen stappen gevonden</li>'}</ol>
+        </div>
+      </div>
+    </div>
+
+    <div class="recipe-actions">
+      <button class="action-btn primary" onclick="saveRecipe()">
+        ${icon('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>', 16)}
+        Opslaan in bibliotheek
+      </button>
+      <button class="action-btn" onclick="shareRecipe()">
+        ${icon('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>', 16)}
+        Delen
+      </button>
+      <button class="action-btn" onclick="exportJson()">
+        ${icon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>', 16)}
+        JSON
+      </button>
+      <button class="action-btn" onclick="clearAll()" style="margin-left:auto">
+        ${icon('<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.51"/>', 16)}
+        Nieuw
+      </button>
+    </div>
+  `;
+  document.getElementById('recipeResult').classList.add('visible');
+  document.getElementById('recipeResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ─── Save to JSONbin ──────────────────────────────────────────
+async function saveRecipe() {
+  if (!currentRecipe) return;
+  const key = localStorage.getItem('jb_key');
+  if (!key) {
+    openSettings();
+    showToast('⚙️ Stel eerst een JSONbin sleutel in');
+    return;
+  }
+
+  try {
+    let binId = localStorage.getItem('jb_bin');
+    let recipes = [];
+
+    if (binId) {
+      const r = await fetch(`${JSONBIN_URL}/${binId}/latest`, {
+        headers: { 'X-Master-Key': key }
+      });
+      if (r.ok) {
+        const d = await r.json();
+        recipes = d.record.recipes || [];
+      }
+    }
+
+    recipes = recipes.filter(r => r.id !== currentRecipe.id);
+    recipes.unshift(currentRecipe);
+    if (recipes.length > 100) recipes = recipes.slice(0, 100);
+
+    if (!binId) {
+      const r = await fetch(JSONBIN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Master-Key': key, 'X-Bin-Name': 'recepten-bibliotheek' },
+        body: JSON.stringify({ recipes })
+      });
+      const d = await r.json();
+      binId = d.metadata.id;
+      localStorage.setItem('jb_bin', binId);
+      document.getElementById('jsonbinBin').value = binId;
+    } else {
+      await fetch(`${JSONBIN_URL}/${binId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Master-Key': key },
+        body: JSON.stringify({ recipes })
+      });
+    }
+    showToast('✓ Opgeslagen in bibliotheek');
+  } catch(e) {
+    showToast('✗ Opslaan mislukt: ' + e.message);
+  }
+}
+
+function shareRecipe() {
+  if (!currentRecipe) return;
+  const text = `${currentRecipe.title}\n${currentRecipe.source || location.href}`;
+  if (navigator.share) {
+    navigator.share({ title: currentRecipe.title, text, url: currentRecipe.source || location.href });
+  } else {
+    navigator.clipboard.writeText(text).then(() => showToast('✓ Link gekopieerd'));
+  }
+}
+
+function exportJson() {
+  if (!currentRecipe) return;
+  const blob = new Blob([JSON.stringify(currentRecipe, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${(currentRecipe.title||'recept').replace(/[^a-z0-9]/gi,'_').toLowerCase()}.json`;
+  a.click();
+}
+
+function clearAll() {
+  currentRecipe = null;
+  document.getElementById('recipeResult').classList.remove('visible');
+  document.getElementById('recipeResult').innerHTML = '';
+  document.getElementById('urlInput').value = '';
+  hideStatus();
+  window.history.replaceState({}, '', '/');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ─── Status helpers ───────────────────────────────────────────
+function showLoading(msg) {
+  const el = document.getElementById('statusBar');
+  el.className = 'loading';
+  el.innerHTML = `<div class="spinner"></div><span>${msg}</span>`;
+}
+function showError(msg) {
+  const el = document.getElementById('statusBar');
+  el.className = 'error';
+  el.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg><span>${msg}</span>`;
+}
+function hideStatus() {
+  const el = document.getElementById('statusBar');
+  el.className = '';
+  el.innerHTML = '';
+}
+
+// ─── Toast ────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// Allow Enter key to trigger analyze
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('urlInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') analyzeRecipe();
+  });
+});
+</script>
+</body>
+</html>
